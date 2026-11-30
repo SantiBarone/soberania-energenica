@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0f2147" />
+    <title>Panel Interno · Soberanía Energética | Municipalidad de Alberti</title>
+    <link rel="preload" href="../assets/fonts/lato-regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./dashboard.js"></script>
+  </head>
+  <body>
+    <div id="scroll-progress" class="scroll-progress" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <div class="flag-emblem" aria-hidden="true">
+            <span class="flag-stripe"></span>
+            <span class="flag-center"><span class="flag-dot"></span></span>
+            <span class="flag-stripe"></span>
+          </div>
+          <div>
+            <div class="brand-title-row">
+              <span class="brand-title">Soberanía Energética</span>
+              <span class="private-pill">
+                <span class="status-dot" aria-hidden="true"></span>
+                Panel Oculto
+              </span>
+            </div>
+            <p class="brand-sub">Municipalidad de Alberti · Monitor Strapi</p>
+          </div>
+        </div>
+
+        <nav class="header-nav" aria-label="Secciones del panel">
+          <a href="#resumen">Resumen</a>
+          <a href="#graficos">Evolución</a>
+          <a href="#registros">Registros Strapi</a>
+          <a href="#puntos">Puntos</a>
+        </nav>
+
+        <div class="header-actions">
+          <button id="btn-refresh" type="button" class="btn btn-outline">Actualizar</button>
+          <button id="btn-export-csv" type="button" class="btn btn-primary">Exportar CSV</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- BANDA 1: RESUMEN, CONTROLES TEMPORALES Y KPIS -->
+      <section id="resumen" class="band-light">
+        <div class="container section-stack">
+          <div class="reveal hero-top">
+            <div>
+              <div class="badges-row">
+                <span class="tag-badge">Ruta privada · /panel-interno/</span>
+                <span class="tag-badge tag-badge-muted">API Strapi: /api/soberania-energeticas</span>
+              </div>
+              <h1 class="hero-title">Dashboard Interno de Métricas Energéticas</h1>
+              <p class="hero-desc">
+                Ajustá la ventana temporal en tiempo real desde la fecha actual (últimos 3, 6, 12, 16 meses o histórico completo) y visualizá todos los registros publicados en Strapi.
+              </p>
+            </div>
+            <div id="active-range-badge" class="range-pill tabular-nums">Cargando ventana...</div>
+          </div>
+
+          <div id="sync-status" class="status-banner" role="status" aria-live="polite">
+            Conectando con Strapi...
+          </div>
+
+          <!-- Controles de ventana y agrupación -->
+          <div class="reveal reveal-delay-1 controls-card">
+            <div class="controls-grid">
+              <div class="control-group">
+                <span class="control-label">Ventana temporal (últimos N meses)</span>
+                <div class="preset-list" id="preset-buttons">
+                  <button type="button" data-months="3" class="preset-btn">3 meses</button>
+                  <button type="button" data-months="6" class="preset-btn is-active">6 meses</button>
+                  <button type="button" data-months="12" class="preset-btn">12 meses</button>
+                  <button type="button" data-months="16" class="preset-btn">16 meses</button>
+                  <button type="button" data-months="24" class="preset-btn">24 meses</button>
+                  <button type="button" data-months="all" class="preset-btn">Todos</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <label for="custom-months-input" class="control-label">Cantidad exacta de meses</label>
+                <div class="slider-row">
+                  <input id="custom-months-range" type="range" min="1" max="36" value="6" />
+                  <input id="custom-months-input" type="number" min="1" max="120" value="6" class="number-input tabular-nums" />
+                </div>
+              </div>
+
+              <div class="control-group">
+                <label for="granularity-select" class="control-label">Agrupación</label>
+                <select id="granularity-select" class="select-input">
+                  <option value="month">Mensual</option>
+                  <option value="quarter">Trimestral</option>
+                  <option value="year">Anual</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <label for="anchor-select" class="control-label">Referencia</label>
+                <select id="anchor-select" class="select-input">
+                  <option value="today" selected>Fecha real (hoy)</option>
+                  <option value="latest_record">Desde último dato</option>
+                  <option value="custom">Rango manual</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="backend-filter-info">
+              <span id="backend-filter-query" class="backend-query">Filtro Strapi: calculando rango...</span>
+              <span id="backend-today-label" class="tabular-nums">Hoy: —</span>
+            </div>
+
+            <div id="custom-range-row" class="custom-range-row hidden">
+              <label>
+                Desde:
+                <input id="range-from" type="month" class="date-input" />
+              </label>
+              <label>
+                Hasta:
+                <input id="range-to" type="month" class="date-input" />
+              </label>
+            </div>
+          </div>
+
+          <!-- 4 Tarjetas KPI -->
+          <div class="kpi-grid">
+            <article class="reveal reveal-delay-1 kpi-card kpi-card-navy">
+              <div class="kpi-head">
+                <span class="kpi-label">Energía ahorrada</span>
+                <span class="kpi-badge">kWh</span>
+              </div>
+              <p id="kpi-energy" class="kpi-value tabular-nums">0 kWh</p>
+              <p id="kpi-energy-sub" class="kpi-sub tabular-nums">—</p>
+            </article>
+
+            <article class="reveal reveal-delay-2 kpi-card kpi-card-navy">
+              <div class="kpi-head">
+                <span class="kpi-label">Ahorro económico</span>
+                <span class="kpi-badge">ARS</span>
+              </div>
+              <p id="kpi-savings" class="kpi-value tabular-nums">$0</p>
+              <p id="kpi-savings-sub" class="kpi-sub tabular-nums">—</p>
+            </article>
+
+            <article class="reveal reveal-delay-3 kpi-card kpi-card-white">
+              <div class="kpi-head">
+                <span class="kpi-label">Cobertura Strapi</span>
+                <span class="kpi-badge">Registros</span>
+              </div>
+              <p id="kpi-coverage" class="kpi-value tabular-nums">0 / 0</p>
+              <p id="kpi-coverage-sub" class="kpi-sub">—</p>
+            </article>
+
+            <article class="reveal reveal-delay-4 kpi-card kpi-card-white">
+              <div class="kpi-head">
+                <span class="kpi-label">Última carga</span>
+                <span id="kpi-latest-badge" class="kpi-badge">Publicado</span>
+              </div>
+              <p id="kpi-latest-date" class="kpi-value kpi-value-sm tabular-nums">—</p>
+              <p id="kpi-latest-sub" class="kpi-sub tabular-nums">—</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- BANDA 2: EVOLUCIÓN Y GRÁFICOS (AZUL OSCURO) -->
+      <section id="graficos" class="band-navy">
+        <div class="container section-stack">
+          <header class="reveal band-header">
+            <div>
+              <span class="eyebrow-light">Análisis Temporal</span>
+              <h2 class="section-title">Evolución de Ahorro y Rendimiento</h2>
+              <p class="section-sub-light">Serie sincronizada con el filtro de fecha y cantidad de meses.</p>
+            </div>
+            <div class="metric-switch" role="group" aria-label="Métrica del gráfico">
+              <button type="button" data-metric="both" class="metric-btn is-active">Ambos</button>
+              <button type="button" data-metric="energy" class="metric-btn">kWh</button>
+              <button type="button" data-metric="savings" class="metric-btn">$ ARS</button>
+            </div>
+          </header>
+
+          <div class="analytics-grid">
+            <div class="reveal reveal-delay-1 chart-card">
+              <div class="chart-wrap">
+                <canvas id="metrics-chart" height="285"></canvas>
+                <div id="chart-tooltip" class="chart-tooltip hidden"></div>
+              </div>
+              <div class="chart-footer">
+                <div class="legend-group">
+                  <span class="legend-item"><span class="legend-bar"></span>Energía ahorrada (kWh)</span>
+                  <span class="legend-item"><span class="legend-dot"></span>Ahorro económico (ARS)</span>
+                </div>
+                <span id="chart-hover-readout" class="chart-readout tabular-nums">
+                  Pasá el cursor sobre un período para ver el detalle
+                </span>
+              </div>
+            </div>
+
+            <div class="reveal reveal-delay-2 side-stats">
+              <div class="audit-card">
+                <div class="audit-head">
+                  <h3>Auditoría de ventana</h3>
+                  <span class="audit-pill">Control</span>
+                </div>
+                <div class="audit-rows">
+                  <div class="audit-row">
+                    <span>Períodos con datos</span>
+                    <strong id="stat-with-data" class="tabular-nums">—</strong>
+                  </div>
+                  <div class="audit-row">
+                    <span>Períodos sin carga ($0)</span>
+                    <strong id="stat-empty-periods" class="tabular-nums">—</strong>
+                  </div>
+                  <div class="audit-row">
+                    <span>Relación promedio</span>
+                    <strong id="stat-rate" class="tabular-nums">—</strong>
+                  </div>
+                  <div class="audit-row">
+                    <span>Período pico (kWh)</span>
+                    <strong id="stat-peak" class="tabular-nums">—</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="alltime-card">
+                <div class="alltime-head">
+                  <h3>Histórico total en Strapi</h3>
+                  <span>Acumulado</span>
+                </div>
+                <div class="alltime-grid">
+                  <div class="alltime-box">
+                    <span>Total kWh</span>
+                    <strong id="alltime-energy" class="tabular-nums">—</strong>
+                  </div>
+                  <div class="alltime-box">
+                    <span>Total ARS</span>
+                    <strong id="alltime-savings" class="is-celeste tabular-nums">—</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="reveal reveal-delay-2 strip-block">
+            <div class="strip-head">
+              <strong>Detalle por período (<span id="strip-count">0</span>)</strong>
+              <span>Deslizable horizontalmente</span>
+            </div>
+            <div id="period-strip" class="period-strip"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BANDA 3: EXPLORADOR COMPLETO STRAPI Y PUNTOS ENERGÉTICOS -->
+      <section id="registros" class="band-slate">
+        <div class="container section-stack">
+          <header class="reveal band-header">
+            <div>
+              <span class="eyebrow-dark">Colección Strapi · soberania-energeticas</span>
+              <h2 class="section-title">Todos los Registros Cargados</h2>
+              <p class="section-sub-dark">Explorá cada entrada publicada en Strapi, ordená columnas o inspeccioná su payload completo.</p>
+            </div>
+            <div class="explorer-toolbar">
+              <input id="search-records" type="search" placeholder="Buscar fecha, ID o documentId..." class="search-input" />
+              <label class="checkbox-pill">
+                <input id="toggle-show-all-rows" type="checkbox" checked />
+                <span>Mostrar todos (<span id="total-records-label">0</span>)</span>
+              </label>
+            </div>
+          </header>
+
+          <div class="explorer-grid">
+            <div class="reveal reveal-delay-1 table-card">
+              <div class="table-meta">
+                <strong id="table-count-label" class="tabular-nums">0 registros</strong>
+                <span>Clic en una fila para inspeccionar</span>
+              </div>
+              <div class="table-scroll">
+                <table class="strapi-table">
+                  <thead>
+                    <tr>
+                      <th data-sort="id">ID ↕</th>
+                      <th data-sort="fecha">Fecha ↕</th>
+                      <th class="is-right" data-sort="energia_ahorrada_kwh">Energía ↕</th>
+                      <th class="is-right" data-sort="ahorro_pesos">Ahorro ↕</th>
+                      <th>Ventana</th>
+                      <th data-sort="updatedAt">Actualizado ↕</th>
+                    </tr>
+                  </thead>
+                  <tbody id="records-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <aside class="reveal reveal-delay-2 inspector-card">
+              <div class="inspector-head">
+                <div>
+                  <h3>Inspector de registro</h3>
+                  <p>Metadatos completos de Strapi</p>
+                </div>
+                <span id="inspector-id-badge" class="inspector-badge">—</span>
+              </div>
+
+              <div id="inspector-fields" class="inspector-fields"></div>
+
+              <div>
+                <div class="json-head">
+                  <strong>Payload JSON</strong>
+                  <button id="btn-copy-json" type="button" class="copy-btn">Copiar JSON</button>
+                </div>
+                <pre id="inspector-json" class="json-pre"></pre>
+              </div>
+            </aside>
+          </div>
+
+          <div id="puntos" class="points-section">
+            <header class="reveal band-header">
+              <div>
+                <span class="eyebrow-dark">Infraestructura Local</span>
+                <h2 class="section-title">Puntos Energéticos Vinculados</h2>
+              </div>
+              <span class="section-sub-dark"><span id="points-count">5</span> instalaciones municipales</span>
+            </header>
+
+            <div id="points-list" class="reveal reveal-delay-1 points-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <span class="footer-dot" aria-hidden="true"></span>
+          <span>Municipalidad de Alberti · Panel Interno de Soberanía Energética</span>
+        </div>
+        <a href="#resumen" class="footer-top-link">↑ Volver arriba</a>
+      </div>
+    </footer>
+  </body>
+</html>
